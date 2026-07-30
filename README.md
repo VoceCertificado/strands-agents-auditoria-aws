@@ -1,4 +1,4 @@
-# Laboratório Strands de auditoria AWS
+# Laboratório Strands Agents para inventário e auditoria de recursos AWS
 
 Este pacote cria um ambiente pequeno para testar o agente orientado a uma meta.
 
@@ -131,7 +131,7 @@ NAT Gateway também é um resultado válido para a ferramenta de auditoria.
 O uso do Amazon Nova Micro pelo aplicativo é cobrado separadamente pelo
 Amazon Bedrock.
 
-## Implantação sugerida via CloudShell
+## Passo 01: Implantação sugerida via CloudShell
 
 No AWS CloudShell em `us-east-1`, carregue o arquivo `cloudformation.yaml` e
 execute:
@@ -154,21 +154,25 @@ aws cloudformation deploy \
 Essa etapa também pode ser realizada pelo console do AWS CloudFormation,
 criando uma pilha com o arquivo `cloudformation.yaml`.
 
-## Instalação do Strands Agents via CloudShell
+## Passo 02: Baixar e Instalar o Strands Agents no CloudShell
 
-No CloudShell, abra `Ações > Carregar arquivo`.
-
-Envie:
-
-```text
-strands-auditoria.zip
-```
-
-Depois execute:
+No AWS CloudShell, execute:
 
 ```bash
-unzip strands-auditoria.zip
-cd strands-auditoria-aws
+wget -O strands-agents-auditoria-aws.zip \
+  https://github.com/VoceCertificado/strands-agents-auditoria-aws/archive/refs/heads/main.zip
+```
+
+Descompacte os arquivos:
+
+```bash
+unzip strands-agents-auditoria-aws.zip
+```
+
+Entre na pasta do projeto:
+
+```bash
+cd strands-agents-auditoria-aws-main
 ```
 
 Instale o projeto:
