@@ -233,4 +233,5 @@ Com `CreateUnusedPublicIpv4=true`:
 
 ## Limpeza
 
-Remova a pilha pelo AWS CloudFormation.
+1) Exclua a pilha via AWS CloudFormation.
+2) Exclua o ambiente do AWS CloudShell acessando o menu superior direito, `Ações -> Excluir`.
