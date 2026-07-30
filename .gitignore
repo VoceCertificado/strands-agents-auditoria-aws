@@ -1,0 +1,73 @@
+# Arquivos de ambiente e credentials
+.env
+.env.local
+.env.*.local
+*.env
+.aws-credentials
+credentials.json
+*.pem
+*.key
+
+# Arquivos Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+*.egg
+*.pyc
+*.pyo
+*.pyd
+.eggs/
+*.log
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Virtual Environment
+venv/
+.env/
+.venv/
+env/
+ENV/
+
+# IDE e Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.project
+.pydevproject
+.settings/
+
+# AWS CloudFormation
+*.template
+cloudformation/*.log
+
+# Arquivos locais gerados
+tmp/
+temp/
+*.tmp
+logs/
+
+# Arquivos grandes ou binários
+*.db
+*.sqlite
+*.sqlite3
+*.zip
+*.tar.gz
+*.dmg
+
+# Arquivos de testes
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# Arquivos de build e dist
+build/
+dist/
+*.build

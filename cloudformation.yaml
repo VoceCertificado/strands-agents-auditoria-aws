@@ -1,0 +1,233 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Laboratorio de baixo custo para testar um agente Strands de auditoria AWS.
+  Cria uma instancia EC2 pequena que se desliga automaticamente, um volume EBS
+  nao associado e um endereco IPv4 publico nao associado.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Configuracao de custo
+        Parameters:
+          - CreateUnusedPublicIpv4
+          - AutoStopDelaySeconds
+      - Label:
+          default: Imagem e instancia
+        Parameters:
+          - LatestAmiId
+          - InstanceType
+    ParameterLabels:
+      CreateUnusedPublicIpv4:
+        default: Criar IPv4 publico nao associado?
+      AutoStopDelaySeconds:
+        default: Segundos ate a instancia se desligar
+      LatestAmiId:
+        default: AMI minima do Amazon Linux 2023
+      InstanceType:
+        default: Tipo de instancia
+
+Parameters:
+  CreateUnusedPublicIpv4:
+    Type: String
+    Default: "false"
+    AllowedValues:
+      - "false"
+      - "true"
+    Description: >
+      Use true somente para testar a descoberta de IPv4 publico nao associado.
+      O endereco gera cobranca enquanto permanecer alocado.
+
+  AutoStopDelaySeconds:
+    Type: Number
+    Default: 90
+    MinValue: 60
+    MaxValue: 600
+    Description: >
+      Tempo apos a inicializacao para a propria instancia solicitar o
+      desligamento. O comportamento configurado e stop, nao terminate.
+
+  InstanceType:
+    Type: String
+    Default: t3.nano
+    AllowedValues:
+      - t3.nano
+      - t3.micro
+    Description: >
+      t3.nano e suficiente para o laboratorio. A arquitetura e x86_64.
+
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-minimal-kernel-default-x86_64
+    Description: >
+      Parametro publico do Systems Manager que aponta para a AMI minima mais
+      recente do Amazon Linux 2023 para x86_64.
+
+Conditions:
+  ShouldCreateUnusedPublicIpv4: !Equals
+    - !Ref CreateUnusedPublicIpv4
+    - "true"
+
+Resources:
+  LabVpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.77.0.0/24
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-vpc"
+        - Key: Project
+          Value: StrandsAuditLab
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  PrivateSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref LabVpc
+      CidrBlock: 10.77.0.0/28
+      AvailabilityZone:
+        Fn::Select:
+          - 0
+          - Fn::GetAZs: !Ref AWS::Region
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-subrede-privada"
+        - Key: Project
+          Value: StrandsAuditLab
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  LabSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Sem regras de entrada para o laboratorio Strands
+      VpcId: !Ref LabVpc
+      SecurityGroupIngress: []
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-grupo-seguranca"
+        - Key: Project
+          Value: StrandsAuditLab
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  StoppedTestInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      SubnetId: !Ref PrivateSubnet
+      PropagateTagsToVolumeOnCreation: true
+      SecurityGroupIds:
+        - !Ref LabSecurityGroup
+      InstanceInitiatedShutdownBehavior: stop
+      CreditSpecification:
+        CPUCredits: standard
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            DeleteOnTermination: true
+            Encrypted: true
+            VolumeSize: 2
+            VolumeType: gp3
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -u
+          echo "Strands Audit Lab: desligamento automatico em ${AutoStopDelaySeconds} segundos."
+          sleep ${AutoStopDelaySeconds}
+          systemctl poweroff
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-instancia"
+        - Key: Project
+          Value: StrandsAuditLab
+        - Key: AuditScenario
+          Value: StoppedInstance
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  UnattachedTestVolume:
+    Type: AWS::EC2::Volume
+    Properties:
+      AvailabilityZone:
+        Fn::Select:
+          - 0
+          - Fn::GetAZs: !Ref AWS::Region
+      Encrypted: true
+      Size: 1
+      VolumeType: gp3
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-volume-desanexado"
+        - Key: Project
+          Value: StrandsAuditLab
+        - Key: AuditScenario
+          Value: UnattachedEbsVolume
+        - Key: ManagedBy
+          Value: CloudFormation
+
+  UnusedPublicIpv4:
+    Condition: ShouldCreateUnusedPublicIpv4
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-ipv4-publico-desanexado"
+        - Key: Project
+          Value: StrandsAuditLab
+        - Key: AuditScenario
+          Value: UnassociatedPublicIpv4
+        - Key: ManagedBy
+          Value: CloudFormation
+
+Outputs:
+  Region:
+    Description: Regiao do laboratorio
+    Value: !Ref AWS::Region
+
+  TestInstanceId:
+    Description: >
+      Instancia criada para ficar no estado stopped apos o processamento do
+      UserData.
+    Value: !Ref StoppedTestInstance
+
+  UnattachedVolumeId:
+    Description: Volume EBS de 2 GiB sem associacao
+    Value: !Ref UnattachedTestVolume
+
+  UnusedPublicIpv4AllocationId:
+    Condition: ShouldCreateUnusedPublicIpv4
+    Description: Allocation ID do IPv4 publico opcional e nao associado
+    Value: !GetAtt UnusedPublicIpv4.AllocationId
+
+  ExpectedAuditFindings:
+    Description: Descobertas esperadas apos o desligamento da instancia
+    Value: >
+      Uma instancia EC2 stopped, um volume raiz associado, um volume EBS de
+      1 GiB nao associado, nenhum NAT Gateway e, se habilitado, um IPv4 publico
+      nao associado.
+
+  WaitBeforeTesting:
+    Description: Orientacao antes de executar o agente
+    Value: !Sub >
+      Aguarde aproximadamente ${AutoStopDelaySeconds} segundos apos
+      CREATE_COMPLETE e confirme que a instancia esta stopped.
+
+  VerifyInstanceCommand:
+    Description: Comando para confirmar o estado da instancia
+    Value: !Sub >
+      aws ec2 describe-instances --instance-ids ${StoppedTestInstance}
+      --region ${AWS::Region}
+      --query 'Reservations[0].Instances[0].State.Name' --output text
+
+  CleanupCommand:
+    Description: Comando para remover todo o laboratorio
+    Value: !Sub >
+      aws cloudformation delete-stack --stack-name ${AWS::StackName}
+      --region ${AWS::Region}
