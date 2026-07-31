@@ -19,13 +19,10 @@ Aplicação Python: app.py
           │
           ├── Ajuda
           │      └── Resposta local, sem chamar o Amazon Bedrock
-          │
           ├── Pergunta fora do escopo
           │      └── Resposta local, sem chamar o Amazon Bedrock
-          │
           ├── Consulta AWS específica
           │      └── Modo de consulta
-          │
           └── Auditoria completa
                  └── Modo orientado a uma meta
                           │
@@ -131,32 +128,9 @@ NAT Gateway também é um resultado válido para a ferramenta de auditoria.
 O uso do Amazon Nova Micro pelo aplicativo é cobrado separadamente pelo
 Amazon Bedrock.
 
-## Passo 01: Implantação sugerida via CloudShell
+## Passo 01: Baixar o projeto no AWS CloudShell
 
-No AWS CloudShell em `us-east-1`, carregue o arquivo `cloudformation.yaml` e
-execute:
-
-```bash
-aws cloudformation validate-template \
-  --template-body file://cloudformation.yaml \
-  --region us-east-1
-```
-
-Depois:
-
-```bash
-aws cloudformation deploy \
-  --template-file cloudformation.yaml \
-  --stack-name strands-audit-lab \
-  --region us-east-1
-```
-
-Essa etapa também pode ser realizada pelo console do AWS CloudFormation,
-criando uma pilha com o arquivo `cloudformation.yaml`.
-
-## Passo 02: Baixar e Instalar o Strands Agents no CloudShell
-
-No AWS CloudShell, execute:
+Abra o AWS CloudShell na região `us-east-1` e execute:
 
 ```bash
 wget -O strands-agents-auditoria-aws.zip \
@@ -175,14 +149,42 @@ Entre na pasta do projeto:
 cd strands-agents-auditoria-aws-main
 ```
 
-Instale o projeto:
+Os próximos passos devem ser executados dentro dessa pasta.
+
+## Passo 02: Validar e implantar o laboratório
+
+Valide o template do AWS CloudFormation:
+
+```bash
+aws cloudformation validate-template \
+  --template-body file://cloudformation.yaml \
+  --region us-east-1
+```
+
+Depois, implante a pilha:
+
+```bash
+aws cloudformation deploy \
+  --template-file cloudformation.yaml \
+  --stack-name strands-audit-lab \
+  --region us-east-1
+```
+
+Aguarde a conclusão do comando antes de iniciar o agente. Essa etapa também
+pode ser realizada pelo console do AWS CloudFormation, criando uma pilha com
+o arquivo `cloudformation.yaml`.
+
+## Passo 03: Instalar e executar o agente
+
+Conceda permissão de execução ao script de instalação e execute-o:
 
 ```bash
 chmod +x setup.sh
 ./setup.sh
 ```
 
-O script criará um ambiente virtual. Quando a instalação terminar, execute:
+O script criará um ambiente virtual e instalará as dependências. Quando a
+instalação terminar, ative o ambiente e inicie o aplicativo:
 
 ```bash
 source .venv/bin/activate && python app.py
@@ -233,5 +235,24 @@ Com `CreateUnusedPublicIpv4=true`:
 
 ## Limpeza
 
-1) Exclua a pilha via AWS CloudFormation.
-2) Exclua o ambiente do AWS CloudShell acessando o menu superior direito, `Ações -> Excluir`.
+1. Exclua a pilha do AWS CloudFormation:
+
+   ```bash
+   aws cloudformation delete-stack \
+     --stack-name strands-audit-lab \
+     --region us-east-1
+   ```
+
+Nota: Essa etapa também pode ser realizada direto no AWS CloudFormation,
+ excluindo a pilha que foi criada.
+
+2. Aguarde a exclusão completa da pilha:
+
+   ```bash
+   aws cloudformation wait stack-delete-complete \
+     --stack-name strands-audit-lab \
+     --region us-east-1
+   ```
+
+3. Se não precisar mais do ambiente, exclua o AWS CloudShell acessando o menu
+   superior direito e selecionando `Ações` → `Excluir`.

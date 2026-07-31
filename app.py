@@ -22,13 +22,14 @@ import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 from strands import Agent, tool
 from strands.models import BedrockModel
+from strands.types.exceptions import MaxTokensReachedException
 
 
 REGION = "us-east-1"
 MODEL_ID = "amazon.nova-micro-v1:0"
 TEMPERATURE = 0.1
 
-MAX_TOKENS = 500
+MAX_TOKENS = 1000
 MAX_TURNS = 8
 MAX_OUTPUT_TOKENS = 1200
 MAX_TOTAL_TOKENS = 8000
@@ -897,8 +898,23 @@ def executar_auditoria(objetivo: str) -> None:
 
         print(f"\nAgente:\n{resposta_final}")
 
+    except MaxTokensReachedException:
+        if ESTADO_AUDITORIA["conclusao_validada"]:
+            resposta_final = gerar_relatorio_deterministico()
+            print(f"\nAgente:\n{resposta_final}")
+            return
+
+        logger.exception(
+            "O modelo atingiu o limite de saída antes da conclusão"
+        )
+        print(
+            "\nAuditoria interrompida porque o modelo atingiu "
+            "o limite de tokens antes da conclusão."
+        )
+
     except (BotoCoreError, ClientError) as erro:
         print(f"\nErro da AWS: {erro_aws('Amazon Bedrock', erro)}")
+
     except Exception as erro:
         logger.exception("Erro inesperado durante a execução")
         print(
