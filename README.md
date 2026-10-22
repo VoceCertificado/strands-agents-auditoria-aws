@@ -157,7 +157,7 @@ Valide o template do AWS CloudFormation:
 
 ```bash
 aws cloudformation validate-template \
-  --template-body file://cloudformation.yaml \
+  --template-body file://./cloudformation.yaml \
   --region us-east-1
 ```
 
@@ -165,7 +165,7 @@ Depois, implante a pilha:
 
 ```bash
 aws cloudformation deploy \
-  --template-file cloudformation.yaml \
+  --template-file ./cloudformation.yaml \
   --stack-name strands-audit-lab \
   --region us-east-1
 ```
@@ -243,8 +243,7 @@ Com `CreateUnusedPublicIpv4=true`:
      --region us-east-1
    ```
 
-Nota: Essa etapa também pode ser realizada direto no AWS CloudFormation,
- excluindo a pilha que foi criada.
+Nota: Essa etapa também pode ser realizada diretamente no console do AWS CloudFormation, selecionando a pilha e clicando em `Excluir`.
 
 2. Aguarde a exclusão completa da pilha:
 
