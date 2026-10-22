@@ -130,7 +130,9 @@ Amazon Bedrock.
 
 ## Passo 01: Baixar o projeto no AWS CloudShell
 
-Abra o AWS CloudShell na região `us-east-1` e execute:
+Na página do console AWS, mude para a região `us-east-1 | EUA (Norte da Virgínia)`.
+
+Abra o AWS CloudShell e execute:
 
 ```bash
 wget -O strands-agents-auditoria-aws.zip \
@@ -151,17 +153,18 @@ cd strands-agents-auditoria-aws-main
 
 Os próximos passos devem ser executados dentro dessa pasta.
 
-## Passo 02: Validar e implantar o laboratório
+## Passo 02: Visualizar e implantar o laboratório
 
-Valide o template do AWS CloudFormation:
+Para visualizar o template do AWS CloudFormation, execute:
 
 ```bash
 aws cloudformation validate-template \
   --template-body file://./cloudformation.yaml \
   --region us-east-1
 ```
+Pressione a tecla `q` para fechar a visualização.
 
-Depois, implante a pilha:
+Depois, iremos implantar a pilha:
 
 ```bash
 aws cloudformation deploy \
