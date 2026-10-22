@@ -712,7 +712,7 @@ def gerar_relatorio_deterministico() -> str:
             "Limitação: a auditoria não consulta métricas de utilização, "
             "tabelas de rotas ou dependências das aplicações.",
             "",
-            "Nenhuma alteração foi realizada.",
+            "Operação encerrada. Nenhuma alteração foi realizada.",
         ]
     )
 
@@ -1003,8 +1003,8 @@ def main() -> None:
             )
 
         print(
-            "\nOperação encerrada. Pressione Enter para uma auditoria "
-            "completa ou digite outra pergunta."
+            "\nPressione Enter para uma auditoria completa."
+            "Digite uma pergunta, 'ajuda', 'limpar' ou 'sair'.")"
         )
 
 
