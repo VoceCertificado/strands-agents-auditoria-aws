@@ -38,7 +38,7 @@ MAX_ITENS_DETALHADOS = 10
 
 OBJETIVO_PADRAO = (
     "Audite os recursos AWS em us-east-1. Verifique instâncias EC2, "
-    "volumes EBS, endereços IPv4 públicos e NAT Gateways. Identifique "
+    "volumes EBS, Elastic IPs e NAT Gateways. Identifique "
     "recursos que merecem análise por possível ociosidade ou custo "
     "desnecessário. Não faça alterações."
 )
@@ -301,13 +301,14 @@ def auditar_volumes_ebs() -> str:
 
 @tool
 def auditar_elastic_ips() -> str:
-    """Audita os endereços IPv4 públicos alocados na região.
+    """Audita os Elastic IPs alocados na região.
 
-    Use esta ferramenta para identificar endereços sem AssociationId.
+    Use esta ferramenta para identificar Elastic IPs sem AssociationId.
+    A consulta não cobre todos os endereços IPv4 públicos da conta.
     A ferramenta é somente leitura e não libera endereços.
     """
     registrar_acao(
-        "Auditando endereços IPv4 públicos",
+        "Auditando Elastic IPs",
         f"região={REGION}",
     )
 
@@ -331,7 +332,7 @@ def auditar_elastic_ips() -> str:
         detalhes, truncados = limitar_detalhes(nao_associados)
 
         resultado = {
-            "categoria": "Endereços IPv4 públicos",
+            "categoria": "Elastic IPs",
             "regiao": REGION,
             "total_de_enderecos": len(enderecos),
             "enderecos_nao_associados": len(nao_associados),
@@ -350,7 +351,7 @@ def auditar_elastic_ips() -> str:
         return em_json(resultado)
 
     except (BotoCoreError, ClientError) as erro:
-        mensagem = erro_aws("endereços IPv4 públicos", erro)
+        mensagem = erro_aws("Elastic IPs", erro)
         ESTADO_AUDITORIA["elastic_ips"] = {
             "verificado": True,
             "resultado": {"erro": mensagem},
@@ -438,38 +439,46 @@ def auditar_nat_gateways() -> str:
         return mensagem
 
 
-@tool
-def validar_conclusao_da_auditoria() -> str:
-    """Valida se todas as categorias obrigatórias foram verificadas.
-
-    Chame esta ferramenta depois das auditorias de EC2, EBS, endereços IPv4
-    públicos e NAT Gateway. Se houver pendências, execute as ferramentas
-    correspondentes e valide novamente.
-    """
-    registrar_acao("Validando conclusão da auditoria")
-
+def obter_falhas() -> dict[str, str]:
     nomes = {
         "ec2": "instâncias EC2",
         "ebs": "volumes EBS",
-        "elastic_ips": "endereços IPv4 públicos",
+        "elastic_ips": "Elastic IPs",
         "nat_gateways": "NAT Gateways",
     }
 
-    pendencias = [
-        nomes[chave]
+    return {
+        nomes[chave]: ESTADO_AUDITORIA[chave]["resultado"]["erro"]
         for chave in nomes
-        if not ESTADO_AUDITORIA[chave]["verificado"]
-    ]
+        if ESTADO_AUDITORIA[chave]["resultado"].get("erro")
+    }
 
-    if pendencias:
+
+@tool
+def validar_conclusao_da_auditoria() -> str:
+    """Valida se todas as consultas foram concluídas sem erros.
+
+    Chame depois das quatro ferramentas de auditoria.
+    Consultas pendentes ou com erro impedem a conclusão.
+    """
+    registrar_acao("Validando conclusão da auditoria")
+
+    pendencias = obter_pendencias()
+    falhas = obter_falhas()
+
+    if pendencias or falhas:
         ESTADO_AUDITORIA["conclusao_validada"] = False
         return em_json(
             {
                 "auditoria_concluida": False,
                 "verificacoes_pendentes": pendencias,
+                "verificacoes_com_erro": falhas,
                 "instrucao": (
-                    "Execute as verificações pendentes e chame esta "
-                    "ferramenta novamente."
+                    "Se houver verificações pendentes, execute-as e "
+                    "valide novamente. Se houver erros, informe que "
+                    "a auditoria está incompleta e descreva as falhas. "
+                    "Não interprete falhas como ausência de recursos "
+                    "e não repita automaticamente consultas com erro."
                 ),
             }
         )
@@ -481,13 +490,12 @@ def validar_conclusao_da_auditoria() -> str:
             "categorias_verificadas": [
                 "instâncias EC2",
                 "volumes EBS",
-                "endereços IPv4 públicos",
+                "Elastic IPs",
                 "NAT Gateways",
             ],
             "instrucao": (
                 "Produza o relatório final usando os resultados das "
-                "ferramentas já presentes no histórico. Confirme que nenhuma "
-                "alteração foi realizada."
+                "ferramentas. Confirme que nenhuma alteração foi realizada."
             ),
         }
     )
@@ -537,7 +545,7 @@ na região {REGION}.
 Escopo permitido:
 - instâncias Amazon EC2;
 - volumes Amazon EBS;
-- endereços IPv4 públicos;
+- Elastic IPs (a consulta não cobre todos os IPv4 públicos);
 - NAT Gateways;
 - resultados e limitações da auditoria.
 
@@ -656,7 +664,7 @@ def gerar_relatorio_deterministico() -> str:
             f"totalizando {armazenamento_nao_associado} GiB."
         ),
         (
-            f"- Endereços IPv4 públicos: "
+            f"- Elastic IPs: "
             f"{ips.get('total_de_enderecos', 0)}. "
             f"Não associados: {ips_nao_associados}."
         ),
@@ -679,7 +687,7 @@ def gerar_relatorio_deterministico() -> str:
         )
     if ips_nao_associados:
         descobertas.append(
-            f"- {ips_nao_associados} endereço(s) IPv4 público(s) "
+            f"- {ips_nao_associados} Elastic IP(s) "
             "não associado(s)."
         )
     if nat_ativos:
@@ -697,7 +705,7 @@ def gerar_relatorio_deterministico() -> str:
     for nome, resultado in [
         ("Amazon EC2", ec2),
         ("Amazon EBS", ebs),
-        ("endereços IPv4 públicos", ips),
+        ("Elastic IPs", ips),
         ("NAT Gateway", nat),
     ]:
         if resultado.get("erro"):
@@ -748,7 +756,7 @@ def gerar_resposta_consulta() -> str:
             return resultado["erro"]
         return (
             f"Existem {resultado.get('total_de_enderecos', 0)} endereço(s) "
-            f"IPv4 público(s). Não associados: "
+            f"Elastic IP(s). Não associados: "
             f"{resultado.get('enderecos_nao_associados', 0)}."
         )
 
@@ -767,11 +775,11 @@ def gerar_resposta_consulta() -> str:
 def mostrar_capacidades() -> None:
     print(
         "\nPosso:\n"
-        "- executar uma auditoria completa de EC2, EBS, IPv4 público e "
+        "- executar uma auditoria completa de EC2, EBS, Elastic IPs e "
         "NAT Gateway;\n"
         "- responder perguntas específicas sobre esses recursos;\n"
         "- identificar instâncias interrompidas, volumes EBS não associados "
-        "e endereços IPv4 públicos não associados;\n"
+        "e Elastic IPs não associados;\n"
         "- validar se todas as etapas da auditoria foram concluídas.\n\n"
         "O agente opera somente em modo de leitura e não responde "
         "perguntas fora desse escopo."
@@ -792,41 +800,42 @@ def eh_pedido_de_ajuda(texto: str) -> bool:
 
 
 def eh_consulta_aws_suportada(texto: str) -> bool:
-    """Aceita somente consultas relacionadas ao escopo deste agente."""
-    normalizado = texto.lower()
+    """Filtra consultas por termos do laboratório e comandos gerais explícitos.
 
-    termos_suportados = (
-        "aws",
-        "amazon web services",
-        "ec2",
-        "instância",
-        "instancia",
-        "instâncias",
-        "instancias",
-        "ebs",
-        "volume",
-        "volumes",
-        "elastic ip",
-        "elastic ips",
-        "endereço ipv4",
-        "endereco ipv4",
-        "endereços ipv4",
-        "enderecos ipv4",
-        "ip público",
-        "ip publico",
-        "ips públicos",
-        "ips publicos",
-        "nat gateway",
-        "nat gateways",
-        "recurso parado",
-        "recursos parados",
-        "recurso ocioso",
-        "recursos ociosos",
-        "custo aws",
-        "custos aws",
+    Este filtro por palavras-chave não realiza classificação semântica.
+    A simples presença de AWS ou auditoria não torna uma pergunta suportada.
+    """
+    normalizado = " ".join(texto.lower().split()).rstrip(".!?")
+
+    pedidos_gerais = {
+        "auditoria",
+        "auditoria completa",
+        "auditoria aws",
+        "auditoria completa aws",
+        "auditoria da aws",
+        "auditoria completa da aws",
+        "auditoria na aws",
+        "auditoria completa na aws",
+        "audite a aws",
+        "auditar aws",
+        "faça uma auditoria completa",
+        "faca uma auditoria completa",
+        "execute uma auditoria completa",
+        "análise completa",
+        "analise completa",
+    }
+    if normalizado in pedidos_gerais:
+        return True
+
+    padroes = (
+        r"\b(?:ec2|ebs|elastic ips?|nat gateways?)\b",
+        r"\b(?:instâncias?|instancias?|volumes?)\b",
+        r"\b(?:endereços?|enderecos?) ipv4\b",
+        r"\b(?:ip público|ip publico|ips públicos|ips publicos)\b",
+        r"\brecursos? (?:da |na )?aws\b",
     )
+    return any(re.search(padrao, normalizado) for padrao in padroes)
 
-    return any(termo in normalizado for termo in termos_suportados)
 
 def eh_auditoria_completa(texto: str) -> bool:
     normalizado = texto.lower()
@@ -849,7 +858,7 @@ def obter_pendencias() -> list[str]:
     nomes = {
         "ec2": "instâncias EC2",
         "ebs": "volumes EBS",
-        "elastic_ips": "endereços IPv4 públicos",
+        "elastic_ips": "Elastic IPs",
         "nat_gateways": "NAT Gateways",
     }
 
@@ -883,7 +892,9 @@ def executar_auditoria(objetivo: str) -> None:
 
         if not ESTADO_AUDITORIA["conclusao_validada"]:
             print("\nAuditoria incompleta.")
+
             pendencias = obter_pendencias()
+            falhas = obter_falhas()
 
             if pendencias:
                 print(
@@ -891,6 +902,15 @@ def executar_auditoria(objetivo: str) -> None:
                     + ", ".join(pendencias)
                     + "."
                 )
+
+            if falhas:
+                print("\nNão foi possível verificar:")
+                for categoria, mensagem in falhas.items():
+                    print(f"- {categoria}: {mensagem}")
+
+            if not pendencias and not falhas:
+                print("O agente não executou a validação final.")
+
             return
 
         if not resposta_final:
@@ -955,7 +975,7 @@ def executar_consulta(pergunta: str) -> None:
 
 
 
-def main() -> None:
+def mostrar_cabecalho() -> None:
     os.system("cls" if os.name == "nt" else "clear")
     print("=" * 72)
     print("Agente autônomo de auditoria AWS")
@@ -965,6 +985,10 @@ def main() -> None:
     print("=" * 72)
     print("\nPressione Enter para executar a auditoria completa.")
     print("Digite uma pergunta, 'ajuda', 'limpar' ou 'sair'.")
+
+
+def main() -> None:
+    mostrar_cabecalho()
 
     while True:
         try:
@@ -978,7 +1002,7 @@ def main() -> None:
             break
 
         if entrada.lower() in {"clear", "cls", "limpar"}:
-            main()
+            mostrar_cabecalho()
             continue
 
         if eh_pedido_de_ajuda(entrada):
@@ -991,7 +1015,10 @@ def main() -> None:
             print("\nEntrada inválida. O limite é de 2.000 caracteres.")
             continue
 
-        if not entrada or eh_auditoria_completa(entrada):
+        if not entrada or (
+            eh_consulta_aws_suportada(entrada)
+            and eh_auditoria_completa(entrada)
+        ):
             executar_auditoria(objetivo)
         elif eh_consulta_aws_suportada(entrada):
             executar_consulta(entrada)
@@ -1003,8 +1030,8 @@ def main() -> None:
             )
 
         print(
-            "\nPressione Enter para uma auditoria completa."
-            "Digite uma pergunta, 'ajuda', 'limpar' ou 'sair'.")"
+            "\nPressione Enter para uma auditoria completa. "
+            "Digite uma pergunta, 'ajuda', 'limpar' ou 'sair'."
         )
 
 

@@ -1,6 +1,12 @@
 # Laboratório Strands Agents para inventário e auditoria de recursos AWS
 
-Este pacote cria um ambiente pequeno para testar o agente orientado a uma meta.
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![AWS CloudShell](https://img.shields.io/badge/AWS-CloudShell-FF9900)
+![Amazon Bedrock](https://img.shields.io/badge/Amazon-Bedrock-232F3E)
+![Strands Agents](https://img.shields.io/badge/Strands-Agents-008080)
+[![Licença MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-green)](LICENSE)
+
+Este pacote cria um pequeno ambiente na AWS para executar um agente orientado a uma meta de auditoria.
 
 ## Arquitetura
 
@@ -58,7 +64,7 @@ APIs da AWS
           │
           ├── Instâncias EC2
           ├── Volumes EBS
-          ├── Endereços IPv4 públicos
+          ├── Elastic IPs
           └── NAT Gateways
                  │
                  ▼
@@ -66,7 +72,7 @@ APIs da AWS
                  │
                  ├── EC2 verificado?
                  ├── EBS verificado?
-                 ├── IPv4 verificado?
+                 ├── Elastic IPs verificados?
                  └── NAT Gateway verificado?
                          │
                          ▼
@@ -211,7 +217,8 @@ Em consultas específicas, o agente utiliza somente as ferramentas necessárias.
 
 Na auditoria completa, o agente executa as quatro ferramentas de auditoria e,
 ao final, utiliza `validar_conclusao_da_auditoria()` para confirmar que todas
-as categorias obrigatórias foram verificadas:
+as categorias obrigatórias foram consultadas sem erros. Se uma consulta
+falhar ou ficar pendente, a auditoria será informada como incompleta:
 
 ```text
 auditar_instancias_ec2()
@@ -258,3 +265,10 @@ Nota: Essa etapa também pode ser realizada diretamente no console do AWS CloudF
 
 3. Se não precisar mais do ambiente, exclua o AWS CloudShell acessando o menu
    superior direito e selecionando `Ações` → `Excluir`.
+
+## Licença
+
+Este projeto é distribuído sob a licença MIT. Consulte o arquivo
+[LICENSE](LICENSE) para ler os termos completos.
+
+Copyright (c) 2026 Você Certificado.
